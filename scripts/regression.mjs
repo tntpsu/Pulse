@@ -5,19 +5,7 @@
 // APIs / phils-bridge, so this test asserts on STRUCTURAL state changes
 // (card index, view mode) rather than card content.
 //
-// ─── DRAFT NOTICE ────────────────────────────────────────────────────
-// Pulse's src/main.ts does NOT currently emit [pulse:state] console.log
-// markers the way Cue / Glance / lyrics-glow do. As a result, this
-// regression script relies on screenshots + simulator polling rather
-// than parsed state logs. Several assertion points are marked TODO —
-// they'll start working once main.ts emits state markers. See
-// ~/Documents/Cue/src/main.ts paint() for the canonical pattern:
-//
-//   console.log(`[cue:state] mode=${mode} mic=${micOn ? 'on' : 'off'} stage=${tag} suggestions=${n}`)
-//
-// Adding the equivalent to Pulse main.ts is a ~15-line change that
-// unlocks the parsed-state assertions below.
-// ─────────────────────────────────────────────────────────────────────
+// Check the state markers emitted by src/main.ts on render and picker changes.
 //
 // Prereqs (run manually first):
 //   1. cd ~/Documents/Pulse && npm run dev          # Vite on :5174
@@ -106,10 +94,6 @@ function check(label, condition, detail = '') {
   }
 }
 
-function todoSkip(label, why) {
-  console.log(`  - ${label} (skipped: ${why})`)
-}
-
 async function main() {
   console.log('Pulse regression test')
   console.log(`  simulator: ${SIM_BASE}`)
@@ -123,11 +107,6 @@ async function main() {
   console.log('1. Initial dashboard view')
   await screenshot('01-initial-dashboard')
 
-  // Wait briefly for the boot render. With Pulse polling 15+ cards on
-  // background timers, expect render activity within a few seconds. If
-  // [pulse:state] markers don't exist yet (they currently don't), this
-  // hangs and the timeout catches it — leaves a clear failure pointing at
-  // the missing instrumentation.
   // The app usually boots before this script takes its console baseline,
   // so a state line already in the initial buffer counts as the boot render.
   const bootedEarly = initial.some(e => typeof e.message === 'string' && e.message.includes(STATE_PREFIX) && e.message.includes('view='))
@@ -138,7 +117,7 @@ async function main() {
       await waitForState(m => m.includes('view='), { timeoutMs: 5_000, label: 'boot completed' })
       check('boot emits at least one [pulse:state] line', true)
     } catch (err) {
-      check('boot emits at least one [pulse:state] line', false, 'main.ts missing console.log instrumentation — see DRAFT NOTICE at top')
+      check('boot emits at least one [pulse:state] line', false, String(err))
     }
   }
 
@@ -146,13 +125,13 @@ async function main() {
   await input('down') // SDK convention: down = next
   try {
     const next = await waitForState(
-      m => m.includes('card=') && m.includes('view=dashboard'),
+      m => m.includes('index=2/') && m.includes('view=dashboard'),
       { label: 'card advanced', timeoutMs: 4_000 },
     )
     const idx = next.message.match(/index=(\d+)\/(\d+)/)
     check('swipe down advances card index', idx !== null, idx ? `${idx[1]}/${idx[2]}` : next.message)
   } catch {
-    todoSkip('swipe down advances card index', 'no [pulse:state] index= marker yet')
+    check('swipe down advances card index', false, 'no dashboard marker for card 2')
   }
   await screenshot('02-card-advanced')
 
@@ -162,7 +141,7 @@ async function main() {
     const detail = await waitForState(m => m.includes('view=detail'), { timeoutMs: 3_000, label: 'enter detail' })
     check('tap enters detail view', detail.message.includes('view=detail'), detail.message)
   } catch {
-    todoSkip('tap enters detail view', 'no view= marker')
+    check('tap enters detail view', false, 'no detail marker')
   }
   await screenshot('03-detail-view')
 
@@ -174,7 +153,7 @@ async function main() {
     const back = await waitForState(m => m.includes('view=dashboard'), { timeoutMs: 3_000, label: 'back to dashboard' })
     check('double-tap from detail returns to dashboard', back.message.includes('view=dashboard'), back.message)
   } catch {
-    todoSkip('double-tap from detail returns to dashboard', 'no view= marker')
+    check('double-tap from detail returns to dashboard', false, 'no dashboard marker')
   }
   await screenshot('04-back-to-dashboard')
 
@@ -186,7 +165,7 @@ async function main() {
   if (ticks > 0) {
     check('render loop emits state logs while idle', ticks >= 2, `${ticks} state logs in 3s`)
   } else {
-    todoSkip('render loop liveness', 'no state markers in window — instrument main.ts')
+    console.log('  - no idle repaint on this card; menu refresh below checks rendering is still live')
   }
 
   console.log('6. Contextual menu (tap-and-hold): Jump to card opens the selector')

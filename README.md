@@ -4,7 +4,9 @@
 
 A 15+ card glanceable dashboard for Even Realities G2 smart glasses. Replaces the Even home screen with a swipe-through carousel of cards that pull from public APIs (weather, sports), your AI agents (Duck Ops business state), and your personal services (Google Tasks, GitHub PRs, Gmail unread, Now Playing).
 
-## Status: v0.14.0 (SDK 0.0.16: tap-and-hold menu, weather at your location)
+## Status: v0.15.0 (personal Dashboard widget)
+
+See [Dashboard setup and verification](docs/dashboard.md) and the [changelog](CHANGELOG.md).
 
 > **v0.14.0 (2026-11-03):** SDK 0.0.10 → **0.0.16**, simulator 0.9.5, CLI 0.2.0; install floor is now Even app 2.2.10. Tap-and-hold opens a two-item contextual menu (Jump to card, Refresh card), so the card selector no longer needs the ring. The weather card asks the phone for its location (new `location` permission, one fix per 30 minutes) and falls back to the env coordinates when declined. `npm run test:e2e` is back: 7 simulator checks including the menu. `tests/sdk-floor.test.ts` refuses a pin below 0.0.16. The April image-detail layout is committed but dormant (no card supplies an image yet). 37 unit + 7 e2e green. `textColor` brightness tiers are deferred until checked on glasses.
 
