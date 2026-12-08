@@ -112,7 +112,9 @@ let currentItemIndex = 0
 // browser-localStorage path is kept for the dev-server preview where there's
 // no bridge.
 const PERSIST_KEY = 'pulse:state:v1'
+const simulatorTest = import.meta.env.DEV && import.meta.env.MODE === 'simulator-test'
 async function loadPersistedState(): Promise<{ cardId?: string }> {
+  if (simulatorTest) return {}
   try {
     const raw = even
       ? await even.getStorage(PERSIST_KEY)
@@ -124,6 +126,7 @@ async function loadPersistedState(): Promise<{ cardId?: string }> {
   }
 }
 function persistState(): void {
+  if (simulatorTest) return
   const value = JSON.stringify({ cardId: CARDS[currentCardIndex]?.id })
   if (even) {
     // Surface bridge errors instead of swallowing them — bug caught in
@@ -797,3 +800,4 @@ if (even) {
 } else {
   ui.note.textContent = 'Running outside the Even runtime. Browser preview only.'
 }
+if (even && simulatorTest) console.log('[pulse:state] simulator-ready')

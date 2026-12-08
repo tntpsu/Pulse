@@ -35,6 +35,9 @@ const staleCache = new Map<string, { fetchedAt: number; data: unknown }>()
 const STALE_FALLBACK_MAX_MS = 60 * 60 * 1000 // 1 hour
 
 async function fetchJson<T>(url: string, _timeoutMs?: number): Promise<T> {
+  if (import.meta.env.DEV && import.meta.env.MODE === 'simulator-test') {
+    throw new Error('Data unavailable in offline simulator mode')
+  }
   const started = Date.now()
   let hostPath: string
   try {
