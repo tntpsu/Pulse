@@ -104,6 +104,11 @@ async function main() {
   const initial = await fetchConsoleEntries()
   if (initial.length > 0) lastConsoleId = initial[initial.length - 1].id
 
+  if (process.env.PULSE_SIMULATOR_TEST === '1' &&
+      !initial.some(e => e.message?.includes('[pulse:state] simulator-ready'))) {
+    await waitForState(m => m.includes('simulator-ready'), { label: 'Pulse input ready', timeoutMs: 30_000 })
+  }
+
   console.log('1. Initial dashboard view')
   await screenshot('01-initial-dashboard')
 
@@ -114,7 +119,7 @@ async function main() {
     check('boot emits at least one [pulse:state] line', true, 'present before baseline')
   } else {
     try {
-      await waitForState(m => m.includes('view='), { timeoutMs: 5_000, label: 'boot completed' })
+      await waitForState(m => m.includes('view='), { timeoutMs: 25_000, label: 'boot completed' })
       check('boot emits at least one [pulse:state] line', true)
     } catch (err) {
       check('boot emits at least one [pulse:state] line', false, String(err))

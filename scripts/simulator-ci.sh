@@ -37,4 +37,4 @@ sim="$(node -p 'require.resolve("@evenrealities/sim-" + process.platform + "-" +
 "$sim" --automation-port "$sim_port" "$dev_url" >"$logs/sim" 2>&1 &
 sim_pid=$!
 wait_for_http "http://127.0.0.1:$sim_port/api/ping" "$sim_pid" "$logs/sim"
-npm run test:e2e
+PULSE_SIMULATOR_TEST=1 npm run test:e2e
