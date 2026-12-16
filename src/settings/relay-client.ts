@@ -1,6 +1,7 @@
 import {
   BINDING_CODE_KEY,
   SETUP_SECRET_KEY,
+  getRelayOrigin,
   relayConfigured,
   relayUrl,
 } from './relay-config'
@@ -97,4 +98,8 @@ export function publishCurlSnippet(origin: string, writeToken: string | null): s
   -H 'Content-Type: application/json' \\
   -H 'User-Agent: Mozilla/5.0' \\
   -d '{"widget":{"title":"Pulse","card":{"items":["Pack 4","2 drafts"]},"expanded":{"items":["Pack 4","2 drafts","1 custom"]}}}'`
+}
+
+export function sampleCurlForConfiguredRelay(writeToken: string | null): string {
+  return publishCurlSnippet(getRelayOrigin() || 'https://YOUR-WORKER.workers.dev', writeToken)
 }

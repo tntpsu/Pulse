@@ -824,4 +824,15 @@ const relayPanel = document.querySelector<HTMLElement>('#relay-settings')
 if (relayPanel) {
   const relayUi = mountRelaySettings(relayPanel, relayStorage)
   void relayUi.refresh()
+  // Simulator / regression harness: expose the settings API and optionally
+  // auto-run when Vite was started with VITE_RELAY_E2E=1 (see simulator-ci.sh).
+  ;(window as unknown as { __pulseRelayTest?: typeof relayUi }).__pulseRelayTest = relayUi
+  if (import.meta.env.DEV && import.meta.env.VITE_RELAY_E2E === '1') {
+    void relayUi.runE2E().catch(err => {
+      // eslint-disable-next-line no-console
+      console.log(
+        `[pulse:relay] step=error message=${err instanceof Error ? err.message : String(err)}`,
+      )
+    })
+  }
 }

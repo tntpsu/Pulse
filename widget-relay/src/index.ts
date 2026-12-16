@@ -239,13 +239,9 @@ async function handlePublish(request: Request, env: RelayEnv, now: number): Prom
   ) {
     throw new ApiError(401, 'unauthorized')
   }
-  if (
-    account.last_publish_at !== null &&
-    now - account.last_publish_at < PUBLISH_MIN_INTERVAL_MS
-  ) {
-    throw new ApiError(429, 'rate_limited')
-  }
 
+  // Validate before rate-limiting so malformed publishes return 400 and do
+  // not burn the 60s write slot.
   const body = await readJson(request)
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new ApiError(400, 'invalid_fields')
@@ -262,6 +258,13 @@ async function handlePublish(request: Request, env: RelayEnv, now: number): Prom
   } catch (err) {
     if (err instanceof ValidateError) throw new ApiError(400, err.code)
     throw err
+  }
+
+  if (
+    account.last_publish_at !== null &&
+    now - account.last_publish_at < PUBLISH_MIN_INTERVAL_MS
+  ) {
+    throw new ApiError(429, 'rate_limited')
   }
 
   const prev = account.widget_json

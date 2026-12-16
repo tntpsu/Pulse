@@ -7,6 +7,10 @@ interface ImportMetaEnv {
   readonly VITE_WEATHER_LON?: string
   readonly VITE_WEATHER_CITY?: string
   readonly VITE_NHL_TEAM_ABBREV?: string
+  /** Test/simulator override for the BYO relay origin (http://127.0.0.1 allowed in DEV). */
+  readonly VITE_WIDGET_RELAY_ORIGIN?: string
+  /** When "1" in DEV, auto-run the relay settings e2e harness on boot. */
+  readonly VITE_RELAY_E2E?: string
 }
 
 interface ImportMeta {

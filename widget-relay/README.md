@@ -58,4 +58,26 @@ curl -sS -X POST 'https://YOUR-WORKER.workers.dev/v1/publish' \
 
 ## Tests
 
-From the repo root: `npx vitest run widget-relay/tests`
+From the repo root:
+
+```bash
+npm run test:relay
+# unit + real-HTTP live flow (startLocalRelay: Worker handler + in-memory D1)
+```
+
+`test:relay` covers setup → pair → publish (valid / oversize / too many items / >100px PNG / bad / expired / revoked) → rotate → GET with and without `X-EvenHub-Recipient-Id`, and asserts the JSON shape matches `widget/manifest.json` + `widget/layout.json`.
+
+Optional Cloudflare-parity local Worker (not required for `test:relay`):
+
+```bash
+cd widget-relay
+npx wrangler d1 migrations apply DB --local
+TOKEN_SIGNING_KEY='local-test-signing-key-32b!!!!!!!!' npx wrangler dev --local --port 8788
+```
+
+Simulator settings e2e (macOS; starts local relay + Vite + simulator):
+
+```bash
+npm run test:e2e:ci
+# or: bash scripts/simulator-ci.sh
+```
