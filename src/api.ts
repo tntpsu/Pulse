@@ -1,4 +1,5 @@
 import { recordFetchFailure } from './diagnostics'
+import { withRetry } from './fetch-retry'
 import { resolveCoords } from './location'
 import type {
   CalendarSnapshot,
@@ -34,6 +35,37 @@ interface StaleTag {
 const staleCache = new Map<string, { fetchedAt: number; data: unknown }>()
 const STALE_FALLBACK_MAX_MS = 60 * 60 * 1000 // 1 hour
 
+// After an Android mobile→Wi-Fi switch, LAN fetches can time out for ~2
+// minutes. Retry GETs with bounded exponential backoff + jitter (see
+// fetch-retry.ts). POSTs below are NOT retried — side effects must stay
+// single-shot. (LAN HTTP lives here in api.ts; even.ts is the BLE bridge.)
+const FETCH_RETRY = {
+  maxAttempts: 5,
+  baseDelayMs: 400,
+  maxDelayMs: 8_000,
+} as const
+
+function isRetryableFetchError(error: unknown): boolean {
+  if (!(error instanceof Error)) return true
+  // Do not hammer a clearly permanent HTTP failure.
+  const m = /^HTTP (\d+)/.exec(error.message)
+  if (m) {
+    const status = Number(m[1])
+    return status === 408 || status === 425 || status === 429 || status >= 500
+  }
+  return true
+}
+
+async function fetchJsonOnce<T>(url: string, hostPath: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json' },
+  })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} @${hostPath}`)
+  }
+  return (await response.json()) as T
+}
+
 async function fetchJson<T>(url: string, _timeoutMs?: number): Promise<T> {
   if (import.meta.env.DEV && import.meta.env.MODE === 'simulator-test') {
     throw new Error('Data unavailable in offline simulator mode')
@@ -47,14 +79,10 @@ async function fetchJson<T>(url: string, _timeoutMs?: number): Promise<T> {
     hostPath = url.slice(-40)
   }
   try {
-    const response = await fetch(url, {
-      headers: { Accept: 'application/json' },
-    })
-    if (!response.ok) {
-      recordFetchFailure(url, `HTTP ${response.status}`, response.status)
-      throw new Error(`HTTP ${response.status} @${hostPath}`)
-    }
-    const data = (await response.json()) as T
+    const data = await withRetry(
+      () => fetchJsonOnce<T>(url, hostPath),
+      { ...FETCH_RETRY, shouldRetry: isRetryableFetchError },
+    )
     staleCache.set(url, { fetchedAt: Date.now(), data })
     return data
   } catch (err) {

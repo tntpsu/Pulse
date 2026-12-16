@@ -4,11 +4,13 @@
 
 A 15+ card glanceable dashboard for Even Realities G2 smart glasses. Replaces the Even home screen with a swipe-through carousel of cards that pull from public APIs (weather, sports), your AI agents (Duck Ops business state), and your personal services (Google Tasks, GitHub PRs, Gmail unread, Now Playing).
 
-## Status: v0.16.0 (BYO widget relay)
+## Status: v0.16.1 (Android fetch retry)
 
 See [BYO relay design](docs/byo-widget-relay.md), [Dashboard setup](docs/dashboard.md), and the [changelog](CHANGELOG.md).
 
-> **v0.16.0:** Push-path Cloudflare Worker relay (`widget-relay/`) so a packaged Dashboard widget can show bring-your-own data without custom request headers. Phone settings pair the glasses recipient id, show/rotate the write token, and offer a sample publish `curl`. **Owner must deploy the Worker + D1, set `WIDGET_RELAY_ORIGIN`, whitelist that exact origin in `app.json`, re-pack, and publish** — nothing is deployed from this PR. SDK stays 0.0.16.
+> **v0.16.1:** GET fetches retry with bounded exponential backoff + jitter so Android mobile→Wi-Fi handoffs recover without a 2-minute dead zone. POSTs are not retried. SDK stays 0.0.16.
+
+> **v0.16.0:** Push-path Cloudflare Worker relay (`widget-relay/`) so a packaged Dashboard widget can show bring-your-own data without custom request headers. Phone settings pair the glasses recipient id, show/rotate the write token, and offer a sample publish `curl`. **Owner must deploy the Worker + D1, set `WIDGET_RELAY_ORIGIN`, whitelist that exact origin in `app.json`, re-pack, and publish** — nothing is deployed from this PR.
 
 > **v0.14.0 (2026-11-03):** SDK 0.0.10 → **0.0.16**, simulator 0.9.5, CLI 0.2.0; install floor is now Even app 2.2.10. Tap-and-hold opens a two-item contextual menu (Jump to card, Refresh card), so the card selector no longer needs the ring. The weather card asks the phone for its location (new `location` permission, one fix per 30 minutes) and falls back to the env coordinates when declined. `npm run test:e2e` is back: 7 simulator checks including the menu. `tests/sdk-floor.test.ts` refuses a pin below 0.0.16. The April image-detail layout is committed but dormant (no card supplies an image yet). 37 unit + 7 e2e green. `textColor` brightness tiers are deferred until checked on glasses.
 

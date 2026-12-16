@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.1
+
+- Retry LAN/public GET fetches with bounded exponential backoff + full jitter after transient failures (Android mobile→Wi-Fi recovery). Cancelable, no timer leaks; POSTs stay single-shot. Helpers in `src/fetch-retry.ts`, wired through `src/api.ts` (LAN HTTP lives there; `even.ts` is the BLE bridge).
+
 ## 0.16.0
 
 - Add a bring-your-own Dashboard widget **push relay** (`widget-relay/`): Cloudflare Worker + D1, signed expiring write tokens, recipient-id pairing, publish limits (4 card / 7 expanded / 512-byte items). Not deployed in this PR — owner configures origin after deploy.
