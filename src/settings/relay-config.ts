@@ -14,7 +14,7 @@
  * Tests / simulator-ci may override via `VITE_WIDGET_RELAY_ORIGIN` (http://127.0.0.1
  * is allowed only in DEV / simulator-test — never pack that).
  */
-export const WIDGET_RELAY_ORIGIN = ''
+export const WIDGET_RELAY_ORIGIN = 'https://pulse-widget-relay.tullaipsu.workers.dev'
 
 export const SETUP_SECRET_KEY = 'pulse:relay:setupSecret'
 export const BINDING_CODE_KEY = 'pulse:relay:binding'

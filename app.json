@@ -20,7 +20,8 @@
         "http://10.168.168.105:8780",
         "http://10.168.168.105:8790",
         "https://api.open-meteo.com",
-        "https://site.api.espn.com"
+        "https://site.api.espn.com",
+        "https://pulse-widget-relay.tullaipsu.workers.dev"
       ]
     }
   ],
