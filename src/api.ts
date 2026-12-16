@@ -1,5 +1,5 @@
 import { recordFetchFailure } from './diagnostics'
-import { withRetry } from './fetch-retry'
+import { getJsonWithRetry, postJsonOnce } from './lan-fetch'
 import { resolveCoords } from './location'
 import type {
   CalendarSnapshot,
@@ -36,35 +36,8 @@ const staleCache = new Map<string, { fetchedAt: number; data: unknown }>()
 const STALE_FALLBACK_MAX_MS = 60 * 60 * 1000 // 1 hour
 
 // After an Android mobile→Wi-Fi switch, LAN fetches can time out for ~2
-// minutes. Retry GETs with bounded exponential backoff + jitter (see
-// fetch-retry.ts). POSTs below are NOT retried — side effects must stay
-// single-shot. (LAN HTTP lives here in api.ts; even.ts is the BLE bridge.)
-const FETCH_RETRY = {
-  maxAttempts: 5,
-  baseDelayMs: 400,
-  maxDelayMs: 8_000,
-} as const
-
-function isRetryableFetchError(error: unknown): boolean {
-  if (!(error instanceof Error)) return true
-  // Do not hammer a clearly permanent HTTP failure.
-  const m = /^HTTP (\d+)/.exec(error.message)
-  if (m) {
-    const status = Number(m[1])
-    return status === 408 || status === 425 || status === 429 || status >= 500
-  }
-  return true
-}
-
-async function fetchJsonOnce<T>(url: string, hostPath: string): Promise<T> {
-  const response = await fetch(url, {
-    headers: { Accept: 'application/json' },
-  })
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status} @${hostPath}`)
-  }
-  return (await response.json()) as T
-}
+// minutes. Retry GETs via lan-fetch.getJsonWithRetry. POSTs use postJsonOnce
+// (never retried). (LAN HTTP lives here in api.ts; even.ts is the BLE bridge.)
 
 async function fetchJson<T>(url: string, _timeoutMs?: number): Promise<T> {
   if (import.meta.env.DEV && import.meta.env.MODE === 'simulator-test') {
@@ -79,10 +52,7 @@ async function fetchJson<T>(url: string, _timeoutMs?: number): Promise<T> {
     hostPath = url.slice(-40)
   }
   try {
-    const data = await withRetry(
-      () => fetchJsonOnce<T>(url, hostPath),
-      { ...FETCH_RETRY, shouldRetry: isRetryableFetchError },
-    )
+    const data = await getJsonWithRetry<T>(url)
     staleCache.set(url, { fetchedAt: Date.now(), data })
     return data
   } catch (err) {
@@ -642,20 +612,14 @@ export interface SkipTaskResult {
 
 export async function skipTask(taskId: string): Promise<SkipTaskResult> {
   if (!BRIDGE_URL) return { ok: false, error: 'bridge not set' }
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
   try {
-    const response = await fetch(`${BRIDGE_URL}/tasks/skip`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ taskId, confirm: true }),
-      signal: controller.signal,
-    })
-    return (await response.json()) as SkipTaskResult
+    return await postJsonOnce<SkipTaskResult>(
+      `${BRIDGE_URL}/tasks/skip`,
+      { taskId, confirm: true },
+      { timeoutMs: 8000 },
+    )
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  } finally {
-    window.clearTimeout(timer)
   }
 }
 
@@ -664,20 +628,14 @@ export async function completeTask(
   taskId: string,
 ): Promise<CompleteTaskResult> {
   if (!BRIDGE_URL) return { ok: false, error: 'bridge not set' }
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
   try {
-    const response = await fetch(`${BRIDGE_URL}/tasks/complete`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ listId, taskId, confirm: true }),
-      signal: controller.signal,
-    })
-    return (await response.json()) as CompleteTaskResult
+    return await postJsonOnce<CompleteTaskResult>(
+      `${BRIDGE_URL}/tasks/complete`,
+      { listId, taskId, confirm: true },
+      { timeoutMs: 8000 },
+    )
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  } finally {
-    window.clearTimeout(timer)
   }
 }
 
@@ -686,39 +644,27 @@ export async function uncompleteTask(
   taskId: string,
 ): Promise<CompleteTaskResult> {
   if (!BRIDGE_URL) return { ok: false, error: 'bridge not set' }
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
   try {
-    const response = await fetch(`${BRIDGE_URL}/tasks/uncomplete`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ listId, taskId, confirm: true }),
-      signal: controller.signal,
-    })
-    return (await response.json()) as CompleteTaskResult
+    return await postJsonOnce<CompleteTaskResult>(
+      `${BRIDGE_URL}/tasks/uncomplete`,
+      { listId, taskId, confirm: true },
+      { timeoutMs: 8000 },
+    )
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  } finally {
-    window.clearTimeout(timer)
   }
 }
 
 export async function unskipTask(taskId: string): Promise<SkipTaskResult> {
   if (!BRIDGE_URL) return { ok: false, error: 'bridge not set' }
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
   try {
-    const response = await fetch(`${BRIDGE_URL}/tasks/unskip`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ taskId, confirm: true }),
-      signal: controller.signal,
-    })
-    return (await response.json()) as SkipTaskResult
+    return await postJsonOnce<SkipTaskResult>(
+      `${BRIDGE_URL}/tasks/unskip`,
+      { taskId, confirm: true },
+      { timeoutMs: 8000 },
+    )
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  } finally {
-    window.clearTimeout(timer)
   }
 }
 
@@ -740,20 +686,14 @@ export interface RejectResult {
 
 export async function rejectCandidate(artifactId: string): Promise<RejectResult> {
   if (!DUCK_OPS_REJECT_URL) return { ok: false, error: 'duck-ops url not set' }
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
   try {
-    const response = await fetch(DUCK_OPS_REJECT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ artifactId, confirm: true }),
-      signal: controller.signal,
-    })
-    return (await response.json()) as RejectResult
+    return await postJsonOnce<RejectResult>(
+      DUCK_OPS_REJECT_URL,
+      { artifactId, confirm: true },
+      { timeoutMs: 8000 },
+    )
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  } finally {
-    window.clearTimeout(timer)
   }
 }
 
@@ -765,20 +705,9 @@ export async function approveCandidate(
   const body: Record<string, unknown> = { artifactId }
   if (options.dryRun) body.dryRun = true
   else body.confirm = true
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
   try {
-    const response = await fetch(DUCK_OPS_APPROVE_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    })
-    const json = (await response.json()) as ApproveResult
-    return json
+    return await postJsonOnce<ApproveResult>(DUCK_OPS_APPROVE_URL, body, { timeoutMs: 8000 })
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
-  } finally {
-    window.clearTimeout(timer)
   }
 }

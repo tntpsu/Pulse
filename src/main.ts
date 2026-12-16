@@ -15,6 +15,7 @@ import type { TodaySnapshot } from './cards/today'
 import type { WeatherSnapshot } from './types'
 import { mountRelaySettings } from './settings/relay-panel'
 import type { RelayStorage } from './settings/relay-client'
+import { runRetryProbe } from './settings/retry-probe'
 
 const WEATHER_POLL_MS = 600_000
 const HEALTH_POLL_MS = 60_000
@@ -835,4 +836,11 @@ if (relayPanel) {
       )
     })
   }
+}
+
+const retryProbeUrl = (import.meta.env.VITE_RETRY_PROBE_URL as string | undefined)?.trim()
+if (import.meta.env.DEV && import.meta.env.VITE_RETRY_E2E === '1' && retryProbeUrl) {
+  void runRetryProbe(retryProbeUrl).catch(() => {
+    /* error already logged as [pulse:retry] step=error */
+  })
 }
