@@ -13,13 +13,15 @@ const status = {
 }
 it('reports zero, bounded builds, post counts, and no upstream tokens', () => {
   const out = formatDuckOps(status)
-  expect(out.overview).toBe('Pack today: 0\nPosts: 1 draft / 2 live')
-  expect(out.details).toContain('+1 more')
-  expect(out.details).toContain('2x Blue Jeep duck')
+  expect(out.title).toBe('Duck Ops')
+  expect(out.first).toBe('Pack today: 0')
+  expect(out.second).toBe('Posts: 1 draft / 2 live')
+  expect(out.detail4).toContain('2x Blue Jeep duck')
+  expect(out.detail6).toContain('+1 more')
   expect(JSON.stringify(out)).not.toContain('never forwarded')
 })
 it('does not show stale or malformed data as fresh', () => {
-  expect(formatDuckOps({ ...status, generatedAt: '2000-01-01' }).overview).toMatch(/stale/)
+  expect(formatDuckOps({ ...status, generatedAt: '2000-01-01' }).first).toMatch(/stale/)
   expect(formatDuckOps({ ...status, ducksToPackToday: -1 })).toEqual(unavailable)
 })
 it('serves only a GET snapshot and shows failures instead of cached live-looking data', async () => {

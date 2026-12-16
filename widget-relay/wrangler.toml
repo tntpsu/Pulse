@@ -1,0 +1,23 @@
+# OWNER: create a D1 database, paste database_id below, set TOKEN_SIGNING_KEY secret, then deploy.
+#   npx wrangler d1 create pulse-widget-relay
+#   npx wrangler d1 migrations apply DB --remote
+#   npx wrangler secret put TOKEN_SIGNING_KEY
+#   npx wrangler deploy
+#
+# Do not deploy from CI as part of the Pulse PR — origin stays a config value until you set it.
+
+name = "pulse-widget-relay"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pulse-widget-relay"
+# OWNER: replace with the id from `wrangler d1 create`
+database_id = "00000000-0000-4000-8000-000000000001"
+migrations_dir = "migrations"
+
+[vars]
+# Non-secret defaults. Signing key MUST be a secret, not a var.
+# TOKEN_SIGNING_KEY is set via `wrangler secret put TOKEN_SIGNING_KEY`
