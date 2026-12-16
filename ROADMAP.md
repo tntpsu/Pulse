@@ -7,6 +7,23 @@ the history).
 
 ---
 
+## Even 2.5.0 opportunities (2026-12-05)
+
+| Project | Follow-up |
+|---|---|
+| Duck Ops Status | Native Dashboard card for today's pack count and post state. Expanded view for custom builds. Reuse the existing read-only feed over private HTTPS. Consider separate alerts for review-ready posts and failures. |
+| Pulse | Use an installed-app long-press shortcut for interactive cards and actions. A native Today summary could show selected task and agenda counts. Even's built-in Calendar widget can display the iPhone system calendar. |
+| Hands Free Lift / TrainForge | Preview the saved workout and first lift on the Dashboard. Use a G2 or R1 shortcut to open the live workout, where voice confirmation and the rest timer already work. |
+| Glance | Three headlines from a selected source on the Dashboard. Keep reading and resuming in Glance. |
+| Cue / even-voice-shim | Quick-launch Cue. Retain in-plugin audio and speaker attribution for live coaching. Use Even AI Custom Agent for discrete questions and prep. |
+| Lyrics Glow | Quick-launch synced lyrics. A Now Playing card is optional and can lag the track. |
+| Word Daily / card games | Explore a daily puzzle status card. Use shortcuts for Card Pack, the standalone card games and House Games. |
+| OpenClaw / Phil's Assistant | Reuse the Duck Ops feed and saved morning brief for read-only voice questions such as tonight's pack count or today's top priorities. Google Tasks creation and prioritization depend on the connected agent's tools. |
+
+Use the official [Everything EvenHub Codex skill pack](https://github.com/even-realities/everything-evenhub#installation) for widget and notification work. Each app can provide one read-only widget. Phone Widget preview tests Dashboard layout. Notifications require an installed build and their own endpoint. Even Terminal 0.20.1 also supports OpenClaw for terminal sessions.
+
+---
+
 ## Pending user actions (blocking work below)
 
 These need you, not me — I cannot complete them from inside the sandbox.
@@ -115,6 +132,8 @@ These are NOT part of Pulse — each lives in its own repo with its own `package
 > **Shipped since:** Card Pack **v0.4.0 (2026-06-10)** added **Bridge** — the 8th game and the v1.0 list's last trick-taking title (full auction with double/redouble, dummy play, duplicate-style scoring, simplified Standard American AI bidder). Pack now ships **8 text games** (Hearts, Euchre, Spades, Crazy Eights, Gin Rummy, Cribbage, Oh Hell, Bridge). Only Solitaire (image-rendered) remains from the v1.0 list — see below.
 >
 > **v0.4.1 (2026-08-12)** — maintenance, uploaded to the portal. Fixed a **Crazy Eights livelock** (unbounded discard recycling let a hand circulate 52 cards forever with nobody going out — no crash, just a hand that never ended; ~1 game in 200), found by new self-play soak tests. Launcher game names now start in one column (glyphs differ in width in the firmware font — platform v0.2.2 pads the glyph column); Gin Rummy / Cribbage / Oh Hell took proper symbols instead of letter placeholders. Testing grew a lot: **378 unit** (up from 284 — self-play soaks for the five games that had none), **80 e2e** which now assert gameplay *advanced* rather than merely rendered, and a new **`test:webkit`** proving the phone panel doesn't overflow at 320/390/430 px. Store screenshots captured to `store-assets/`. **Still outstanding: the Phase A hardware gate — nothing in the pack has run on real glasses yet.**
+>
+> **Hands Free Lift test gaps closed (2026-11-10, no version bump)** — `tests/ptt.bridge.test.ts` runs a PTT clip end to end on a fake bridge (real PCM through the shim VAD, mocked Worker): neighbour's words dropped, tag misfire → full-transcript fallback, older Worker unfiltered, phone mic untouched. The e2e harness now reports skipped checks separately from passes, and `npm run sim:e2e` loads `?e2e=workout` (dev builds only) so check 12 verifies the clock instead of skipping. Found along the way: simulator 0.9.5 stops delivering 1 s timer ticks after ~6 s without input (KNOWN_QUIRKS, HandsFree copy; propagation pending).
 >
 > **Hands Free Lift v0.5.0 (2026-11-09)** — Gym chatter filtered by the glasses' speaker tag, the same approach as Cue v0.8.0 and the answer to v0.4.4's open question: never drop frames, attribute words. `even-voice-shim` 0.2.0 keeps each frame's `speakerRole` as ms spans per PTT clip and the Worker returns Deepgram's per-word timing; `filterWordsByRole` removes words that sat on `other`-tagged audio and `chooseTranscript` parses that first, falling back to the full transcript when it does not parse. Phone mic unchanged. Open on hardware: how often words are dropped, how often the fallback fires, whether a dropped word was ever the wearer's (`[hf:state] phase=ptt result=heard`).
 >
