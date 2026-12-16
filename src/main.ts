@@ -13,6 +13,9 @@ import {
 } from './even'
 import type { TodaySnapshot } from './cards/today'
 import type { WeatherSnapshot } from './types'
+import { mountRelaySettings } from './settings/relay-panel'
+import type { RelayStorage } from './settings/relay-client'
+import { runRetryProbe } from './settings/retry-probe'
 
 const WEATHER_POLL_MS = 600_000
 const HEALTH_POLL_MS = 60_000
@@ -57,6 +60,7 @@ root.innerHTML = `
       <button id="refresh" class="button button-secondary">Refresh card</button>
     </div>
     <p id="runtime-note" class="runtime-note">Browser preview mode.</p>
+    <section class="settings-panel" id="relay-settings" aria-label="BYO widget relay settings"></section>
   </main>
 `
 
@@ -112,7 +116,9 @@ let currentItemIndex = 0
 // browser-localStorage path is kept for the dev-server preview where there's
 // no bridge.
 const PERSIST_KEY = 'pulse:state:v1'
+const simulatorTest = import.meta.env.DEV && import.meta.env.MODE === 'simulator-test'
 async function loadPersistedState(): Promise<{ cardId?: string }> {
+  if (simulatorTest) return {}
   try {
     const raw = even
       ? await even.getStorage(PERSIST_KEY)
@@ -124,6 +130,7 @@ async function loadPersistedState(): Promise<{ cardId?: string }> {
   }
 }
 function persistState(): void {
+  if (simulatorTest) return
   const value = JSON.stringify({ cardId: CARDS[currentCardIndex]?.id })
   if (even) {
     // Surface bridge errors instead of swallowing them — bug caught in
@@ -796,4 +803,44 @@ if (even) {
   startActiveCardPoll()
 } else {
   ui.note.textContent = 'Running outside the Even runtime. Browser preview only.'
+}
+if (even && simulatorTest) console.log('[pulse:state] simulator-ready')
+
+const relayStorage: RelayStorage = {
+  async get(key) {
+    if (even) return even.getStorage(key)
+    return window.localStorage.getItem(key) ?? ''
+  },
+  async set(key, value) {
+    if (even) return even.setStorage(key, value)
+    try {
+      window.localStorage.setItem(key, value)
+      return true
+    } catch {
+      return false
+    }
+  },
+}
+const relayPanel = document.querySelector<HTMLElement>('#relay-settings')
+if (relayPanel) {
+  const relayUi = mountRelaySettings(relayPanel, relayStorage)
+  void relayUi.refresh()
+  // Simulator / regression harness: expose the settings API and optionally
+  // auto-run when Vite was started with VITE_RELAY_E2E=1 (see simulator-ci.sh).
+  ;(window as unknown as { __pulseRelayTest?: typeof relayUi }).__pulseRelayTest = relayUi
+  if (import.meta.env.DEV && import.meta.env.VITE_RELAY_E2E === '1') {
+    void relayUi.runE2E().catch(err => {
+      // eslint-disable-next-line no-console
+      console.log(
+        `[pulse:relay] step=error message=${err instanceof Error ? err.message : String(err)}`,
+      )
+    })
+  }
+}
+
+const retryProbeUrl = (import.meta.env.VITE_RETRY_PROBE_URL as string | undefined)?.trim()
+if (import.meta.env.DEV && import.meta.env.VITE_RETRY_E2E === '1' && retryProbeUrl) {
+  void runRetryProbe(retryProbeUrl).catch(() => {
+    /* error already logged as [pulse:retry] step=error */
+  })
 }

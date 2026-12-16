@@ -1,20 +1,26 @@
 {
   "name": "pulse",
   "private": true,
-  "version": "0.14.0",
+  "version": "0.16.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "widget:serve": "node scripts/widget-feed.mjs",
+    "widget:pack": "npm run build && node scripts/pack-widget.mjs",
     "preview": "vite preview",
     "qr": "evenhub qr",
     "lint:app-json": "node scripts/lint-app-json.mjs",
     "test": "vitest run",
+    "test:relay": "vitest run widget-relay/tests/validate.test.ts widget-relay/tests/tokens.test.ts widget-relay/tests/relay.test.ts widget-relay/tests/http-live.test.ts tests/widget-schema.test.ts tests/relay-settings.test.ts",
+    "test:retry": "vitest run tests/fetch-retry.test.ts tests/fetch-retry-http.test.ts",
+    "test:relay:serve": "RELAY_SERVE=1 RELAY_PORT=8788 TOKEN_SIGNING_KEY=local-test-signing-key-32b!!!!!!!! vitest run widget-relay/tests/hold-server.test.ts",
     "test:watch": "vitest",
     "test:backends": "node scripts/test-backends.mjs",
     "pack": "node scripts/lint-app-json.mjs && evenhub pack app.json dist -o pulse.ehpk --sdk-ver $(node -p \"require('./node_modules/@evenrealities/even_hub_sdk/package.json').version\")",
     "sim": "node node_modules/@evenrealities/evenhub-simulator/bin/index.js --automation-port 9896 http://localhost:5174",
     "test:e2e": "node scripts/regression.mjs",
+    "test:e2e:ci": "bash scripts/simulator-ci.sh",
     "deploy": "npm run build && npm run pack && echo '\\npulse.ehpk ready: '$(pwd)'/pulse.ehpk\\nRun npm run deploy:upload to push to the portal'",
     "deploy:upload": "node scripts/deploy-portal.mjs",
     "deploy:full": "npm run deploy && npm run deploy:upload"
@@ -23,7 +29,7 @@
     "@evenrealities/even_hub_sdk": "0.0.16"
   },
   "devDependencies": {
-    "@evenrealities/evenhub-cli": "^0.2.0",
+    "@evenrealities/evenhub-cli": "0.3.1",
     "@evenrealities/evenhub-simulator": "^0.9.5",
     "jsdom": "^29.0.2",
     "typescript": "^5.8.3",

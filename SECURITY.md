@@ -22,8 +22,8 @@ What this app does NOT trust:
 
 What this app DOES trust:
 - The deployed personal Cloudflare Worker authenticated via the bearer
-  token. The Worker is the user's own (template at `worker-template/`);
-  if compromised, that's a user-side problem.
+  token. The optional BYO widget relay lives at `widget-relay/`; if
+  compromised, that's a user-side problem.
 - The Even Realities companion app + WKWebView host. We assume the
   host's WebView sandbox is intact.
 

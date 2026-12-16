@@ -1,0 +1,131 @@
+{
+  "card": {
+    "containerTotalNum": 5,
+    "textObject": [
+      {
+        "containerID": 1,
+        "containerName": "title",
+        "xPosition": 16,
+        "yPosition": 12,
+        "width": 320,
+        "height": 28,
+        "content": "Pulse"
+      },
+      {
+        "containerID": 2,
+        "containerName": "first",
+        "xPosition": 16,
+        "yPosition": 48,
+        "width": 320,
+        "height": 56,
+        "content": ""
+      },
+      {
+        "containerID": 3,
+        "containerName": "second",
+        "xPosition": 16,
+        "yPosition": 106,
+        "width": 320,
+        "height": 56,
+        "content": ""
+      },
+      {
+        "containerID": 4,
+        "containerName": "third",
+        "xPosition": 16,
+        "yPosition": 164,
+        "width": 320,
+        "height": 56,
+        "content": ""
+      },
+      {
+        "containerID": 5,
+        "containerName": "fourth",
+        "xPosition": 16,
+        "yPosition": 222,
+        "width": 320,
+        "height": 56,
+        "content": ""
+      }
+    ],
+    "imageObject": []
+  },
+  "expanded": {
+    "containerTotalNum": 8,
+    "textObject": [
+      {
+        "containerID": 1,
+        "containerName": "detailTitle",
+        "xPosition": 24,
+        "yPosition": 12,
+        "width": 528,
+        "height": 28,
+        "content": "Pulse"
+      },
+      {
+        "containerID": 2,
+        "containerName": "detail1",
+        "xPosition": 24,
+        "yPosition": 48,
+        "width": 528,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 3,
+        "containerName": "detail2",
+        "xPosition": 24,
+        "yPosition": 82,
+        "width": 528,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 4,
+        "containerName": "detail3",
+        "xPosition": 24,
+        "yPosition": 116,
+        "width": 528,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 5,
+        "containerName": "detail4",
+        "xPosition": 24,
+        "yPosition": 150,
+        "width": 528,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 6,
+        "containerName": "detail5",
+        "xPosition": 24,
+        "yPosition": 184,
+        "width": 528,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 7,
+        "containerName": "detail6",
+        "xPosition": 24,
+        "yPosition": 218,
+        "width": 528,
+        "height": 28,
+        "content": ""
+      },
+      {
+        "containerID": 8,
+        "containerName": "detail7",
+        "xPosition": 24,
+        "yPosition": 252,
+        "width": 528,
+        "height": 28,
+        "content": ""
+      }
+    ],
+    "imageObject": []
+  }
+}

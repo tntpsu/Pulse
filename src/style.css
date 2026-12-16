@@ -62,3 +62,61 @@ body { margin: 0; min-height: 100vh; }
   font-size: 12px;
   margin: 0;
 }
+
+.settings-panel {
+  grid-column: 1 / -1;
+  border: 1px solid #1f4a3a;
+  background: #0f1a18;
+  border-radius: 14px;
+  padding: 18px;
+  margin-top: 8px;
+}
+
+.settings-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: #d8f0d8;
+}
+
+.settings-help,
+.settings-status,
+.settings-feedback,
+.settings-mono,
+.settings-label {
+  color: #6fb88c;
+  font-size: 12px;
+  margin: 6px 0;
+}
+
+.settings-feedback[data-error='1'] {
+  color: #e8a0a0;
+}
+
+.settings-mono {
+  font-family: inherit;
+  word-break: break-all;
+}
+
+.settings-token,
+.settings-curl {
+  width: 100%;
+  background: #0b1110;
+  color: #c8e8c8;
+  border: 1px solid #1f4a3a;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  font-size: 11px;
+  resize: vertical;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.button-secondary {
+  background: #14352a;
+}

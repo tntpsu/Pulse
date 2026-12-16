@@ -1,0 +1,85 @@
+{
+  "layout": "layout.json",
+  "config": {
+    "binding": {
+      "type": "string",
+      "source": { "localStorage": "pulse:relay:binding" },
+      "required": false
+    }
+  },
+  "interval": {
+    "seconds": 60
+  },
+  "data": {
+    "interval": 60,
+    "endpoint": "https://widget.invalid/v1/widget",
+    "request": {
+      "method": "GET",
+      "url": "https://widget.invalid/v1/widget",
+      "query": {
+        "binding": { "from": "config.binding" }
+      }
+    },
+    "responseMap": {
+      "title": "$.title",
+      "first": "$.first",
+      "second": "$.second",
+      "third": "$.third",
+      "fourth": "$.fourth",
+      "detailTitle": "$.detailTitle",
+      "detail1": "$.detail1",
+      "detail2": "$.detail2",
+      "detail3": "$.detail3",
+      "detail4": "$.detail4",
+      "detail5": "$.detail5",
+      "detail6": "$.detail6",
+      "detail7": "$.detail7"
+    }
+  },
+  "notify": {
+    "interval": 900,
+    "endpoint": "https://widget.invalid/v1/notifications",
+    "request": {
+      "method": "POST",
+      "url": "https://widget.invalid/v1/notifications",
+      "body": {
+        "receivedIds": []
+      }
+    }
+  },
+  "defaultData": {
+    "config": {
+      "binding": ""
+    },
+    "response": {
+      "title": "Pulse",
+      "first": "Waiting for data",
+      "second": "Pair in settings",
+      "third": "",
+      "fourth": "",
+      "detailTitle": "Pulse",
+      "detail1": "Publish with write token",
+      "detail2": "Card: up to 4 items",
+      "detail3": "Expanded: up to 7",
+      "detail4": "",
+      "detail5": "",
+      "detail6": "",
+      "detail7": ""
+    }
+  },
+  "bindings": {
+    "title": { "from": "data.title" },
+    "first": { "from": "data.first" },
+    "second": { "from": "data.second" },
+    "third": { "from": "data.third" },
+    "fourth": { "from": "data.fourth" },
+    "detailTitle": { "from": "data.detailTitle" },
+    "detail1": { "from": "data.detail1" },
+    "detail2": { "from": "data.detail2" },
+    "detail3": { "from": "data.detail3" },
+    "detail4": { "from": "data.detail4" },
+    "detail5": { "from": "data.detail5" },
+    "detail6": { "from": "data.detail6" },
+    "detail7": { "from": "data.detail7" }
+  }
+}

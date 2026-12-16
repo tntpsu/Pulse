@@ -5,19 +5,7 @@
 // APIs / phils-bridge, so this test asserts on STRUCTURAL state changes
 // (card index, view mode) rather than card content.
 //
-// ─── DRAFT NOTICE ────────────────────────────────────────────────────
-// Pulse's src/main.ts does NOT currently emit [pulse:state] console.log
-// markers the way Cue / Glance / lyrics-glow do. As a result, this
-// regression script relies on screenshots + simulator polling rather
-// than parsed state logs. Several assertion points are marked TODO —
-// they'll start working once main.ts emits state markers. See
-// ~/Documents/Cue/src/main.ts paint() for the canonical pattern:
-//
-//   console.log(`[cue:state] mode=${mode} mic=${micOn ? 'on' : 'off'} stage=${tag} suggestions=${n}`)
-//
-// Adding the equivalent to Pulse main.ts is a ~15-line change that
-// unlocks the parsed-state assertions below.
-// ─────────────────────────────────────────────────────────────────────
+// Check the state markers emitted by src/main.ts on render and picker changes.
 //
 // Prereqs (run manually first):
 //   1. cd ~/Documents/Pulse && npm run dev          # Vite on :5174
@@ -76,6 +64,31 @@ async function waitForState(predicate, { timeoutMs = 12_000, label } = {}) {
   throw new Error(`timed out waiting for state: ${label ?? '(unlabeled)'}`)
 }
 
+/** Wait for any console line. Relay/retry markers are not `[pulse:state]`. */
+async function waitForConsole(predicate, { timeoutMs = 12_000, label } = {}) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    const entries = await fetchConsoleEntries()
+    for (const e of entries) {
+      if (typeof e.message === 'string' && predicate(e.message)) return e
+    }
+    await new Promise(r => setTimeout(r, 200))
+  }
+  throw new Error(`timed out waiting for console: ${label ?? '(unlabeled)'}`)
+}
+
+async function dumpConsoleMatching(substr) {
+  const lines = (await fetchConsoleEntries())
+    .map(e => e.message)
+    .filter(m => typeof m === 'string' && m.includes(substr))
+  if (lines.length === 0) {
+    console.log(`  (no console lines matching ${substr})`)
+    return
+  }
+  console.log(`  console ${substr}:`)
+  for (const line of lines) console.log(`    ${line}`)
+}
+
 // Counts how many [pulse:state] log lines arrived in `windowMs`. Used to
 // confirm the dashboard render-loop is alive (cards repaint at CLOCK_TICK_MS
 // regardless of input). Mirrors the lyrics-glow countStateLogs() pattern.
@@ -106,10 +119,6 @@ function check(label, condition, detail = '') {
   }
 }
 
-function todoSkip(label, why) {
-  console.log(`  - ${label} (skipped: ${why})`)
-}
-
 async function main() {
   console.log('Pulse regression test')
   console.log(`  simulator: ${SIM_BASE}`)
@@ -120,14 +129,14 @@ async function main() {
   const initial = await fetchConsoleEntries()
   if (initial.length > 0) lastConsoleId = initial[initial.length - 1].id
 
+  if (process.env.PULSE_SIMULATOR_TEST === '1' &&
+      !initial.some(e => e.message?.includes('[pulse:state] simulator-ready'))) {
+    await waitForState(m => m.includes('simulator-ready'), { label: 'Pulse input ready', timeoutMs: 30_000 })
+  }
+
   console.log('1. Initial dashboard view')
   await screenshot('01-initial-dashboard')
 
-  // Wait briefly for the boot render. With Pulse polling 15+ cards on
-  // background timers, expect render activity within a few seconds. If
-  // [pulse:state] markers don't exist yet (they currently don't), this
-  // hangs and the timeout catches it — leaves a clear failure pointing at
-  // the missing instrumentation.
   // The app usually boots before this script takes its console baseline,
   // so a state line already in the initial buffer counts as the boot render.
   const bootedEarly = initial.some(e => typeof e.message === 'string' && e.message.includes(STATE_PREFIX) && e.message.includes('view='))
@@ -135,10 +144,10 @@ async function main() {
     check('boot emits at least one [pulse:state] line', true, 'present before baseline')
   } else {
     try {
-      await waitForState(m => m.includes('view='), { timeoutMs: 5_000, label: 'boot completed' })
+      await waitForState(m => m.includes('view='), { timeoutMs: 25_000, label: 'boot completed' })
       check('boot emits at least one [pulse:state] line', true)
     } catch (err) {
-      check('boot emits at least one [pulse:state] line', false, 'main.ts missing console.log instrumentation — see DRAFT NOTICE at top')
+      check('boot emits at least one [pulse:state] line', false, String(err))
     }
   }
 
@@ -146,13 +155,13 @@ async function main() {
   await input('down') // SDK convention: down = next
   try {
     const next = await waitForState(
-      m => m.includes('card=') && m.includes('view=dashboard'),
+      m => m.includes('index=2/') && m.includes('view=dashboard'),
       { label: 'card advanced', timeoutMs: 4_000 },
     )
     const idx = next.message.match(/index=(\d+)\/(\d+)/)
     check('swipe down advances card index', idx !== null, idx ? `${idx[1]}/${idx[2]}` : next.message)
   } catch {
-    todoSkip('swipe down advances card index', 'no [pulse:state] index= marker yet')
+    check('swipe down advances card index', false, 'no dashboard marker for card 2')
   }
   await screenshot('02-card-advanced')
 
@@ -162,7 +171,7 @@ async function main() {
     const detail = await waitForState(m => m.includes('view=detail'), { timeoutMs: 3_000, label: 'enter detail' })
     check('tap enters detail view', detail.message.includes('view=detail'), detail.message)
   } catch {
-    todoSkip('tap enters detail view', 'no view= marker')
+    check('tap enters detail view', false, 'no detail marker')
   }
   await screenshot('03-detail-view')
 
@@ -174,7 +183,7 @@ async function main() {
     const back = await waitForState(m => m.includes('view=dashboard'), { timeoutMs: 3_000, label: 'back to dashboard' })
     check('double-tap from detail returns to dashboard', back.message.includes('view=dashboard'), back.message)
   } catch {
-    todoSkip('double-tap from detail returns to dashboard', 'no view= marker')
+    check('double-tap from detail returns to dashboard', false, 'no dashboard marker')
   }
   await screenshot('04-back-to-dashboard')
 
@@ -186,7 +195,7 @@ async function main() {
   if (ticks > 0) {
     check('render loop emits state logs while idle', ticks >= 2, `${ticks} state logs in 3s`)
   } else {
-    todoSkip('render loop liveness', 'no state markers in window — instrument main.ts')
+    console.log('  - no idle repaint on this card; menu refresh below checks rendering is still live')
   }
 
   console.log('6. Contextual menu (tap-and-hold): Jump to card opens the selector')
@@ -214,6 +223,82 @@ async function main() {
   await new Promise(r => setTimeout(r, 900))
   const afterRefresh = await waitForState(m => m.includes('view=dashboard'), { label: 'repaint after refresh', timeoutMs: 6_000 }).catch(() => null)
   check('menu item 2 (refresh) repaints the dashboard', afterRefresh !== null, afterRefresh?.message ?? 'no repaint')
+
+  // 8. BYO relay settings UI — only when simulator-ci started Vite with
+  // VITE_RELAY_E2E=1 (auto-runs window.__pulseRelayTest.runE2E and logs
+  // [pulse:relay] markers). Skipped on plain `npm run test:e2e`.
+  if (process.env.PULSE_RELAY_E2E === '1') {
+    console.log('8. BYO relay settings (pair → token → curl → rotate → revoke)')
+    const RELAY = '[pulse:relay]'
+    const relayMessages = async () =>
+      (await fetchConsoleEntries())
+        .map(e => e.message)
+        .filter(m => typeof m === 'string' && m.includes(RELAY))
+    const waitRelay = async (step, timeoutMs = 25_000) => {
+      const hit = (await relayMessages()).find(m => m.includes(`step=${step}`))
+      if (hit) return hit
+      const err = (await relayMessages()).find(m => m.includes('step=error'))
+      if (err) return null
+      const entry = await waitForConsole(
+        m =>
+          (m.includes(RELAY) && m.includes(`step=${step}`)) ||
+          (m.includes(RELAY) && m.includes('step=error')),
+        { label: `relay ${step}`, timeoutMs },
+      ).catch(() => null)
+      if (entry?.message?.includes('step=error')) return null
+      return entry?.message ?? null
+    }
+    const line = async step => waitRelay(step)
+    check('relay e2e started', Boolean(await line('start')))
+    check('relay recipient paired', Boolean(await line('recipient-bound')))
+    const tokenLine = await line('token-shown')
+    check('relay write token shown', Boolean(tokenLine) && tokenLine.includes('ok=1'), tokenLine ?? '')
+    const curlLine = await line('curl-ready')
+    check(
+      'relay sample curl ready',
+      Boolean(curlLine) && curlLine.includes('token=1') && curlLine.includes('publish=1'),
+      curlLine ?? '',
+    )
+    const rotated = await line('rotated')
+    check('relay token rotated', Boolean(rotated) && rotated.includes('ok=1'), rotated ?? '')
+    const revoked = await line('revoked')
+    check('relay token revoked', Boolean(revoked) && revoked.includes('ok=1'), revoked ?? '')
+    check('relay e2e done', Boolean(await line('done')))
+    if (fail > 0) await dumpConsoleMatching(RELAY)
+  } else {
+    console.log('8. BYO relay settings — skipped (set PULSE_RELAY_E2E=1 / use simulator-ci.sh)')
+  }
+
+  // 9. Android Wi-Fi recovery probe — flaky LAN mock recovers via getJsonWithRetry.
+  if (process.env.PULSE_RETRY_E2E === '1') {
+    console.log('9. Retry probe against flaky LAN mock')
+    const RETRY = '[pulse:retry]'
+    const retryMessages = async () =>
+      (await fetchConsoleEntries())
+        .map(e => e.message)
+        .filter(m => typeof m === 'string' && m.includes(RETRY))
+    const waitRetry = async (step, timeoutMs = 25_000) => {
+      const hit = (await retryMessages()).find(m => m.includes(`step=${step}`))
+      if (hit) return hit
+      const err = (await retryMessages()).find(m => m.includes('step=error'))
+      if (err) return null
+      const entry = await waitForConsole(
+        m =>
+          (m.includes(RETRY) && m.includes(`step=${step}`)) ||
+          (m.includes(RETRY) && m.includes('step=error')),
+        { label: `retry ${step}`, timeoutMs },
+      ).catch(() => null)
+      if (entry?.message?.includes('step=error')) return null
+      return entry?.message ?? null
+    }
+    check('retry probe started', Boolean(await waitRetry('start')))
+    const recovered = await waitRetry('recovered')
+    check('retry probe recovered', Boolean(recovered) && recovered.includes('ok=1'), recovered ?? '')
+    check('retry probe done', Boolean(await waitRetry('done')))
+    if (fail > 0) await dumpConsoleMatching(RETRY)
+  } else {
+    console.log('9. Retry probe — skipped (set PULSE_RETRY_E2E=1 / use simulator-ci.sh)')
+  }
 
   console.log()
   console.log(`Result: ${pass} passed, ${fail} failed`)
