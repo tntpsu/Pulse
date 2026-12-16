@@ -269,6 +269,37 @@ async function main() {
     console.log('8. BYO relay settings — skipped (set PULSE_RELAY_E2E=1 / use simulator-ci.sh)')
   }
 
+  // 9. Android Wi-Fi recovery probe — flaky LAN mock recovers via getJsonWithRetry.
+  if (process.env.PULSE_RETRY_E2E === '1') {
+    console.log('9. Retry probe against flaky LAN mock')
+    const RETRY = '[pulse:retry]'
+    const retryMessages = async () =>
+      (await fetchConsoleEntries())
+        .map(e => e.message)
+        .filter(m => typeof m === 'string' && m.includes(RETRY))
+    const waitRetry = async (step, timeoutMs = 25_000) => {
+      const hit = (await retryMessages()).find(m => m.includes(`step=${step}`))
+      if (hit) return hit
+      const err = (await retryMessages()).find(m => m.includes('step=error'))
+      if (err) return null
+      const entry = await waitForConsole(
+        m =>
+          (m.includes(RETRY) && m.includes(`step=${step}`)) ||
+          (m.includes(RETRY) && m.includes('step=error')),
+        { label: `retry ${step}`, timeoutMs },
+      ).catch(() => null)
+      if (entry?.message?.includes('step=error')) return null
+      return entry?.message ?? null
+    }
+    check('retry probe started', Boolean(await waitRetry('start')))
+    const recovered = await waitRetry('recovered')
+    check('retry probe recovered', Boolean(recovered) && recovered.includes('ok=1'), recovered ?? '')
+    check('retry probe done', Boolean(await waitRetry('done')))
+    if (fail > 0) await dumpConsoleMatching(RETRY)
+  } else {
+    console.log('9. Retry probe — skipped (set PULSE_RETRY_E2E=1 / use simulator-ci.sh)')
+  }
+
   console.log()
   console.log(`Result: ${pass} passed, ${fail} failed`)
   if (fail > 0) {

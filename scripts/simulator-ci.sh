@@ -4,10 +4,12 @@ set -euo pipefail
 dev_url=http://localhost:5174
 sim_port=9896
 relay_port=8788
+flaky_port=8791
 logs="$(mktemp -d)"
 dev_pid=
 sim_pid=
 relay_pid=
+flaky_pid=
 # npx/vitest leave a worker child holding :8788 if only the parent is killed.
 kill_tree() {
   local pid="${1:-}"
@@ -24,6 +26,7 @@ cleanup() {
   kill_tree "$sim_pid"
   kill_tree "$dev_pid"
   kill_tree "$relay_pid"
+  kill_tree "$flaky_pid"
   rm -rf "$logs"
 }
 trap cleanup EXIT
@@ -42,8 +45,9 @@ wait_for_http() {
 
 if curl -fsS --max-time 1 "$dev_url" >/dev/null 2>&1 ||
    curl -fsS --max-time 1 "http://127.0.0.1:$sim_port/api/ping" >/dev/null 2>&1 ||
-   curl -fsS --max-time 1 "http://127.0.0.1:$relay_port/health" >/dev/null 2>&1; then
-  printf 'Dev server, simulator, or relay port already in use.\n' >&2
+   curl -fsS --max-time 1 "http://127.0.0.1:$relay_port/health" >/dev/null 2>&1 ||
+   curl -fsS --max-time 1 "http://127.0.0.1:$flaky_port/health" >/dev/null 2>&1; then
+  printf 'Dev server, simulator, relay, or flaky-mock port already in use.\n' >&2
   exit 1
 fi
 
@@ -57,8 +61,15 @@ RELAY_SERVE=1 RELAY_PORT="$relay_port" TOKEN_SIGNING_KEY='local-test-signing-key
 relay_pid=$!
 wait_for_http "http://127.0.0.1:$relay_port/health" "$relay_pid" "$logs/relay"
 
+# Flaky LAN mock for Android Wi-Fi recovery probe (fails 3 GETs then recovers).
+FLAKY_FAIL_REMAINING=3 node scripts/flaky-lan-mock.mjs --port "$flaky_port" >"$logs/flaky" 2>&1 &
+flaky_pid=$!
+wait_for_http "http://127.0.0.1:$flaky_port/health" "$flaky_pid" "$logs/flaky"
+
 VITE_WIDGET_RELAY_ORIGIN="http://127.0.0.1:$relay_port" \
 VITE_RELAY_E2E=1 \
+VITE_RETRY_PROBE_URL="http://127.0.0.1:$flaky_port/status.json" \
+VITE_RETRY_E2E=1 \
   node node_modules/vite/bin/vite.js --mode simulator-test --strictPort >"$logs/vite" 2>&1 &
 dev_pid=$!
 wait_for_http "$dev_url" "$dev_pid" "$logs/vite"
@@ -68,4 +79,4 @@ sim="$(node -p 'require.resolve("@evenrealities/sim-" + process.platform + "-" +
 sim_pid=$!
 wait_for_http "http://127.0.0.1:$sim_port/api/ping" "$sim_pid" "$logs/sim"
 
-PULSE_SIMULATOR_TEST=1 PULSE_RELAY_E2E=1 npm run test:e2e
+PULSE_SIMULATOR_TEST=1 PULSE_RELAY_E2E=1 PULSE_RETRY_E2E=1 npm run test:e2e

@@ -1,7 +1,7 @@
 {
   "name": "pulse",
   "private": true,
-  "version": "0.16.0",
+  "version": "0.16.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "lint:app-json": "node scripts/lint-app-json.mjs",
     "test": "vitest run",
     "test:relay": "vitest run widget-relay/tests/validate.test.ts widget-relay/tests/tokens.test.ts widget-relay/tests/relay.test.ts widget-relay/tests/http-live.test.ts tests/widget-schema.test.ts tests/relay-settings.test.ts",
+    "test:retry": "vitest run tests/fetch-retry.test.ts tests/fetch-retry-http.test.ts",
     "test:relay:serve": "RELAY_SERVE=1 RELAY_PORT=8788 TOKEN_SIGNING_KEY=local-test-signing-key-32b!!!!!!!! vitest run widget-relay/tests/hold-server.test.ts",
     "test:watch": "vitest",
     "test:backends": "node scripts/test-backends.mjs",
