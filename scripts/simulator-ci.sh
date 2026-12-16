@@ -8,10 +8,22 @@ logs="$(mktemp -d)"
 dev_pid=
 sim_pid=
 relay_pid=
+# npx/vitest leave a worker child holding :8788 if only the parent is killed.
+kill_tree() {
+  local pid="${1:-}"
+  [[ -n "$pid" ]] || return 0
+  local child
+  for child in $(pgrep -P "$pid" 2>/dev/null || true); do
+    kill_tree "$child"
+  done
+  kill "$pid" 2>/dev/null || true
+  sleep 0.1
+  kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null || true
+}
 cleanup() {
-  [[ -z "$sim_pid" ]] || kill "$sim_pid" 2>/dev/null || true
-  [[ -z "$dev_pid" ]] || kill "$dev_pid" 2>/dev/null || true
-  [[ -z "$relay_pid" ]] || kill "$relay_pid" 2>/dev/null || true
+  kill_tree "$sim_pid"
+  kill_tree "$dev_pid"
+  kill_tree "$relay_pid"
   rm -rf "$logs"
 }
 trap cleanup EXIT
