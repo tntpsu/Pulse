@@ -280,16 +280,22 @@ async function main() {
     const waitRetry = async (step, timeoutMs = 25_000) => {
       const hit = (await retryMessages()).find(m => m.includes(`step=${step}`))
       if (hit) return hit
-      const entry = await waitForState(
-        m => m.includes(RETRY) && m.includes(`step=${step}`),
+      const err = (await retryMessages()).find(m => m.includes('step=error'))
+      if (err) return null
+      const entry = await waitForConsole(
+        m =>
+          (m.includes(RETRY) && m.includes(`step=${step}`)) ||
+          (m.includes(RETRY) && m.includes('step=error')),
         { label: `retry ${step}`, timeoutMs },
       ).catch(() => null)
+      if (entry?.message?.includes('step=error')) return null
       return entry?.message ?? null
     }
     check('retry probe started', Boolean(await waitRetry('start')))
     const recovered = await waitRetry('recovered')
     check('retry probe recovered', Boolean(recovered) && recovered.includes('ok=1'), recovered ?? '')
     check('retry probe done', Boolean(await waitRetry('done')))
+    if (fail > 0) await dumpConsoleMatching(RETRY)
   } else {
     console.log('9. Retry probe — skipped (set PULSE_RETRY_E2E=1 / use simulator-ci.sh)')
   }

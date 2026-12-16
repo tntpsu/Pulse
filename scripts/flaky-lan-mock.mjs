@@ -4,6 +4,9 @@
  * GET /status.json fails `failRemaining` times (default 3) then returns JSON.
  * POST /control {"failRemaining":N} resets the counter.
  *
+ * Browser/WebKit fetches from the simulator origin need CORS headers; without
+ * Access-Control-Allow-Origin the retry probe fails with "Load failed".
+ *
  * Usage: node scripts/flaky-lan-mock.mjs [--port 8791]
  */
 import { createServer } from 'node:http'
@@ -13,7 +16,26 @@ const port = portArg >= 0 ? Number(process.argv[portArg + 1]) : 8791
 let failRemaining = Number(process.env.FLAKY_FAIL_REMAINING || 3)
 let hits = 0
 
+const cors = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'Accept, Content-Type',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+}
+
+function send(res, status, body) {
+  const payload = body === undefined ? '' : JSON.stringify(body)
+  res.writeHead(status, {
+    ...cors,
+    ...(payload ? { 'content-type': 'application/json' } : {}),
+  })
+  res.end(payload)
+}
+
 const server = createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    send(res, 204)
+    return
+  }
   if (req.method === 'POST' && req.url === '/control') {
     const chunks = []
     for await (const c of req) chunks.push(c)
@@ -21,11 +43,9 @@ const server = createServer(async (req, res) => {
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
       if (typeof body.failRemaining === 'number') failRemaining = body.failRemaining
       hits = 0
-      res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ ok: true, failRemaining }))
+      send(res, 200, { ok: true, failRemaining })
     } catch {
-      res.writeHead(400)
-      res.end()
+      send(res, 400, { error: 'invalid_json' })
     }
     return
   }
@@ -33,21 +53,17 @@ const server = createServer(async (req, res) => {
     hits++
     if (failRemaining > 0) {
       failRemaining--
-      res.writeHead(503, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ error: 'down', hits, failRemaining }))
+      send(res, 503, { error: 'down', hits, failRemaining })
       return
     }
-    res.writeHead(200, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ ok: true, hits, recovered: true }))
+    send(res, 200, { ok: true, hits, recovered: true })
     return
   }
   if (req.method === 'GET' && req.url === '/health') {
-    res.writeHead(200, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ ok: true }))
+    send(res, 200, { ok: true })
     return
   }
-  res.writeHead(404)
-  res.end()
+  send(res, 404, { error: 'not_found' })
 })
 
 server.listen(port, '127.0.0.1', () => {
