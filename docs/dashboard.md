@@ -25,10 +25,12 @@ The lens shows the source timestamp. Duck Ops snapshots older than 15 minutes
 and upstream failures show a labeled fallback when the feed itself is reachable.
 If the feed becomes unreachable, Even can retain the last successful snapshot.
 
-A common relay is deferred: it would keep a fixed URL for all installs, but
-requires explicit account binding, per-user authorization and a push of only the
-approved display fields from the local host. The local `/status` contract is the
-stub boundary for that adapter; no public backend or tunnel is deployed.
+A common **push relay** ships as source under `widget-relay/` (see
+`docs/byo-widget-relay.md`). Deploy the Worker yourself, set
+`WIDGET_RELAY_ORIGIN`, whitelist that exact origin, pack with
+`PULSE_WIDGET_URL=https://<origin>/v1/widget`, then pair in the plugin settings
+UI. The local `/status` feed remains available for private HTTPS without the
+relay. Nothing in this repo deploys the Worker for you.
 
 On G2: verify Card and Expanded, a changed pack count, the build-list overflow
 indicator, refresh across phone lock/reconnect, offline retention, and revision

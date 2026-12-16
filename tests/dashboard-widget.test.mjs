@@ -21,6 +21,14 @@ describe('Dashboard widget pack', () => {
     }
   })
 
+  it('accepts relay /v1/widget URLs and rewrites notify to the same origin', () => {
+    const url = 'https://pulse-relay.test/v1/widget'
+    const built = makeWidgetManifest(template, url)
+    expect(built.data.endpoint).toBe(url)
+    expect(built.notify.endpoint).toBe('https://pulse-relay.test/v1/notifications')
+    expect(built.notify.request.url).toBe('https://pulse-relay.test/v1/notifications')
+  })
+
   it('keeps both layouts in bounds with all binding sample values', () => {
     for (const [name, width] of [['card', 352], ['expanded', 576]]) {
       const view = layout[name]

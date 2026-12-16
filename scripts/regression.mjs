@@ -64,6 +64,31 @@ async function waitForState(predicate, { timeoutMs = 12_000, label } = {}) {
   throw new Error(`timed out waiting for state: ${label ?? '(unlabeled)'}`)
 }
 
+/** Wait for any console line. Relay/retry markers are not `[pulse:state]`. */
+async function waitForConsole(predicate, { timeoutMs = 12_000, label } = {}) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    const entries = await fetchConsoleEntries()
+    for (const e of entries) {
+      if (typeof e.message === 'string' && predicate(e.message)) return e
+    }
+    await new Promise(r => setTimeout(r, 200))
+  }
+  throw new Error(`timed out waiting for console: ${label ?? '(unlabeled)'}`)
+}
+
+async function dumpConsoleMatching(substr) {
+  const lines = (await fetchConsoleEntries())
+    .map(e => e.message)
+    .filter(m => typeof m === 'string' && m.includes(substr))
+  if (lines.length === 0) {
+    console.log(`  (no console lines matching ${substr})`)
+    return
+  }
+  console.log(`  console ${substr}:`)
+  for (const line of lines) console.log(`    ${line}`)
+}
+
 // Counts how many [pulse:state] log lines arrived in `windowMs`. Used to
 // confirm the dashboard render-loop is alive (cards repaint at CLOCK_TICK_MS
 // regardless of input). Mirrors the lyrics-glow countStateLogs() pattern.
@@ -198,6 +223,51 @@ async function main() {
   await new Promise(r => setTimeout(r, 900))
   const afterRefresh = await waitForState(m => m.includes('view=dashboard'), { label: 'repaint after refresh', timeoutMs: 6_000 }).catch(() => null)
   check('menu item 2 (refresh) repaints the dashboard', afterRefresh !== null, afterRefresh?.message ?? 'no repaint')
+
+  // 8. BYO relay settings UI — only when simulator-ci started Vite with
+  // VITE_RELAY_E2E=1 (auto-runs window.__pulseRelayTest.runE2E and logs
+  // [pulse:relay] markers). Skipped on plain `npm run test:e2e`.
+  if (process.env.PULSE_RELAY_E2E === '1') {
+    console.log('8. BYO relay settings (pair → token → curl → rotate → revoke)')
+    const RELAY = '[pulse:relay]'
+    const relayMessages = async () =>
+      (await fetchConsoleEntries())
+        .map(e => e.message)
+        .filter(m => typeof m === 'string' && m.includes(RELAY))
+    const waitRelay = async (step, timeoutMs = 25_000) => {
+      const hit = (await relayMessages()).find(m => m.includes(`step=${step}`))
+      if (hit) return hit
+      const err = (await relayMessages()).find(m => m.includes('step=error'))
+      if (err) return null
+      const entry = await waitForConsole(
+        m =>
+          (m.includes(RELAY) && m.includes(`step=${step}`)) ||
+          (m.includes(RELAY) && m.includes('step=error')),
+        { label: `relay ${step}`, timeoutMs },
+      ).catch(() => null)
+      if (entry?.message?.includes('step=error')) return null
+      return entry?.message ?? null
+    }
+    const line = async step => waitRelay(step)
+    check('relay e2e started', Boolean(await line('start')))
+    check('relay recipient paired', Boolean(await line('recipient-bound')))
+    const tokenLine = await line('token-shown')
+    check('relay write token shown', Boolean(tokenLine) && tokenLine.includes('ok=1'), tokenLine ?? '')
+    const curlLine = await line('curl-ready')
+    check(
+      'relay sample curl ready',
+      Boolean(curlLine) && curlLine.includes('token=1') && curlLine.includes('publish=1'),
+      curlLine ?? '',
+    )
+    const rotated = await line('rotated')
+    check('relay token rotated', Boolean(rotated) && rotated.includes('ok=1'), rotated ?? '')
+    const revoked = await line('revoked')
+    check('relay token revoked', Boolean(revoked) && revoked.includes('ok=1'), revoked ?? '')
+    check('relay e2e done', Boolean(await line('done')))
+    if (fail > 0) await dumpConsoleMatching(RELAY)
+  } else {
+    console.log('8. BYO relay settings — skipped (set PULSE_RELAY_E2E=1 / use simulator-ci.sh)')
+  }
 
   console.log()
   console.log(`Result: ${pass} passed, ${fail} failed`)

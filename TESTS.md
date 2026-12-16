@@ -1,6 +1,6 @@
 # TESTS — coverage matrix (Pulse)
 
-Last updated: 2026-11-03 (v0.14.0 — SDK 0.0.16, contextual menu, device location, SDK floor guard).
+Last updated: 2026-12-16 (v0.16.0 — BYO widget push relay + settings pairing).
 
 Full taxonomy + discipline: `~/.claude/skills/coverage-matrix/SKILL.md`. Empty cells block the next ship. `/ship-app` blocks if this file has unfilled cells.
 
@@ -32,13 +32,16 @@ Pulse is `[personal-only]` (depends on phils-bridge + widget_api running on Phil
 ## By dimension (status)
 
 - **Static:** lint+tsc ✓, app-json validation ✓, network whitelist consistency ✓ (cross-repo lint-app-json), secret scan ✓
-- **Unit:** **37 tests** across 6 files:
-  - `tests/diagnostics.test.ts` — fetch-failure ring, host shortening (11 tests)
-  - `tests/shared.test.ts` — formatLoading + formatError (5 tests)
-  - `tests/card-framework.test.ts` — every card has required fields + paired UX optionals + format() doesn't throw on null + reasonable pollMs (8 tests + 1 .todo)
-  - `tests/location.test.ts` — coordinate rounding, validation, TTL cache, fallback (7 tests)
-  - `tests/menu.test.ts` — SDK validator, limits, no exit item (3 tests)
-  - `tests/sdk-floor.test.ts` — SDK pin / installed / manifest agree (3 tests)
+- **Unit:** vitest across app + `widget-relay/tests`:
+  - `tests/diagnostics.test.ts` — fetch-failure ring, host shortening
+  - `tests/shared.test.ts` — formatLoading + formatError
+  - `tests/card-framework.test.ts` — card contract (+ 1 .todo)
+  - `tests/location.test.ts` — coordinate rounding, validation, TTL cache, fallback
+  - `tests/menu.test.ts` — SDK validator, limits, no exit item
+  - `tests/sdk-floor.test.ts` — SDK pin / installed / manifest agree
+  - `tests/relay-settings.test.ts` — relay origin guard + curl snippet
+  - `tests/dashboard-widget.test.mjs` / `tests/widget-feed.test.mjs` — personal widget pack + feed
+  - `widget-relay/tests/*` — payload limits, signed tokens, setup/pair/publish/rotate/revoke
 - **E2E:** `scripts/regression.mjs` (`npm run test:e2e`, simulator 0.9.5 via `npm run sim`) covers boot + card swipe + detail/back + contextual menu (7 checks; the 3-second liveness sample is skipped by design because the dashboard repaints only on a minute change)
 - **Backend integration:** `scripts/test-backends.mjs` against widget_api + phils-bridge
 - **Performance:** display-sleep behavior is the perf-sensitive path (see KNOWN_QUIRKS section in CLAUDE.md). Bucket+flip dedupe pattern lives in main.ts.
