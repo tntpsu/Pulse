@@ -102,12 +102,6 @@ Both versions replace `window.setTimeout` / `window.setInterval` with a tracked 
 
 A jsdom test that imports the SDK and asserts a timeout fires once passed on 0.0.14 too, so the repeat needs the host bridge and cannot be pinned in a unit test. The guard is on the version instead: `tests/sdk-floor.test.ts` fails when the pin is below 0.0.16, when the installed SDK differs from the pin, or when `app.json`'s `min_sdk_version` drifts from the installed SDK. Future bumps go to the newest 0.0.x, never back to 0.0.14 / 0.0.15. Packing with `--sdk-ver` stamps `min_app_version` 2.2.10 for 0.0.16.
 
-**Implication for fetch retry:** Pulse's Android Wi-Fi recovery backoff (`src/fetch-retry.ts`) uses `setTimeout` between attempts. That is safe only on SDK ≥0.0.16; do not backport the helper onto a 0.0.14/0.0.15 pin or sleeps may fire twice and stack overlapping retries.
-
-### Android mobile→Wi-Fi: LAN `fetch` times out for ~2 minutes
-
-Observed on Android companion hosts: after switching from cellular to Wi-Fi, fetches to Tailscale/LAN backends (8780/8790) fail until the stack recovers. Pulse retries **GET** JSON loads via `withRetry` in `src/api.ts` (bounded exponential backoff + full jitter, abortable, timers cleared). **POST** approve/complete/skip paths are not retried — double side effects are worse than a manual re-tap. Nothing in this quirk forbids the retry; it only requires the SDK floor above.
-
 ## Testing
 
 ### Vite HMR can leave stale `bridge.onEvenHubEvent` registrations
