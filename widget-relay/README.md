@@ -65,7 +65,7 @@ npm run test:relay
 # unit + real-HTTP live flow (startLocalRelay: Worker handler + in-memory D1)
 ```
 
-`test:relay` covers setup → pair → publish (valid / oversize / too many items / >100px PNG / bad / expired / revoked) → rotate → GET with and without `X-EvenHub-Recipient-Id`, and asserts the JSON shape matches `widget/manifest.json` + `widget/layout.json`.
+`test:relay` covers setup → pair → publish (valid / oversize / too many items / >100px PNG / bad / expired / revoked) → rotate → GET with and without `X-EvenHub-Recipient-Id`, CORS preflight for settings `Authorization` and pairing `X-EvenHub-Recipient-Id`, and asserts the JSON shape matches `widget/manifest.json` + `widget/layout.json`.
 
 Optional Cloudflare-parity local Worker (not required for `test:relay`):
 

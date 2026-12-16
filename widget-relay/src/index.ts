@@ -37,7 +37,10 @@ const ACCOUNT_COLS =
 
 const cors: Record<string, string> = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'Authorization, Content-Type',
+  // Settings UI sends Authorization. Simulator pairing GET sends the same
+  // X-EvenHub-Recipient-Id header Even Hub attaches on dashboard widget fetches.
+  'access-control-allow-headers':
+    'Authorization, Content-Type, Accept, X-EvenHub-Recipient-Id',
   'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
   'access-control-max-age': '86400',
 }

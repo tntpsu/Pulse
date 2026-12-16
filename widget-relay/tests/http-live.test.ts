@@ -79,6 +79,34 @@ describe('local relay over real HTTP', () => {
     expect(r.json.ok).toBe(true)
   })
 
+  it('allows browser preflight for setup auth and recipient pairing', async () => {
+    const setup = await fetch(`${relay.origin}/v1/setup`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:5174',
+        'Access-Control-Request-Method': 'PUT',
+        'Access-Control-Request-Headers': 'authorization,accept',
+      },
+    })
+    expect(setup.status).toBe(204)
+    const setupAllow = (setup.headers.get('access-control-allow-headers') ?? '').toLowerCase()
+    expect(setupAllow).toContain('authorization')
+    expect(setupAllow).toContain('accept')
+
+    const widget = await fetch(`${relay.origin}/v1/widget?binding=pwb_test`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:5174',
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Headers': 'accept,x-evenhub-recipient-id',
+      },
+    })
+    expect(widget.status).toBe(204)
+    const widgetAllow = (widget.headers.get('access-control-allow-headers') ?? '').toLowerCase()
+    expect(widgetAllow).toContain('x-evenhub-recipient-id')
+    expect(widget.headers.get('access-control-allow-origin')).toBe('*')
+  })
+
   it('full setup → pair → publish → rotate → revoke over HTTP', async () => {
     const owner = mintSetupSecret()
 
